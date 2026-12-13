@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}W04: Panel Magazyniera – NaWczoraj{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>W04: Panel Magazyniera – Obsługa Rampy (UC8)</h1>
+        <p class="subtitle">Ewidencja przyjęć i wydań towarów w sieci magazynów NaWczoraj (Łódź, Warszawa, Poznań, Katowice).</p>
+    </div>
+</div>
+
+<section class="card">
+    <div class="card-header">
+        Ruch towarów i zajętość ramp magazynowych
+    </div>
+    <div class="card-body" style="padding:0; overflow-x:auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Nr zlecenia</th>
+                    <th>Ładunek i waga</th>
+                    <th>Relacja</th>
+                    <th>Aktualny status rampy</th>
+                    <th>Operacja magazynowa</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for z in zlecenia %}
+                <tr>
+                    <td>
+                        <strong>{{ z['nr_zlecenia'] }}</strong><br>
+                        <small class="subtitle">{{ z['status'] }}</small>
+                    </td>
+                    <td>
+                        {{ z['rodzaj_towaru'] }}<br>
+                        <small class="subtitle">{{ "%.0f"|format(z['waga_kg']) }} kg</small>
+                    </td>
+                    <td>
+                        {{ z['miejsce_zaladunku'] }} &rarr; {{ z['miejsce_rozladunku'] }}<br>
+                        <small class="subtitle">Termin: {{ z['data_zaladunku'] }}</small>
+                    </td>
+                    <td>
+                        <span class="badge badge-oplacone">{{ z['status_rampy'] }}</span>
+                    </td>
+                    <td>
+                        <form method="post" action="{{ url_for('magazynier.operacja', id_zlecenia=z['id_zlecenia']) }}" class="inline-form">
+                            <select name="rampa_nr">
+                                {% for r in rampy %}
+                                    <option value="{{ r }}" {% if z['rampa_nr'] == r %}selected{% endif %}>{{ r }}</option>
+                                {% endfor %}
+                            </select>
+                            <select name="typ_operacji">
+                                <option value="przyjecie">Przyjęcie towaru na magazyn</option>
+                                <option value="zaladunek">Potwierdzenie załadunku i wydania</option>
+                            </select>
+                            <button type="submit" class="btn btn-primary btn-sm">Zatwierdź na rampie</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

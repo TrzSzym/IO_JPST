@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}W02: Pulpit Spedytora – NaWczoraj{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>W02: Pulpit Spedytora – Giełda, Wycena i Planowanie Transportu</h1>
+        <p class="subtitle">Wycena zapytań (F01 / UC10), przydzielanie przewoźników do opłaconych zleceń (F02 / UC3) oraz weryfikacja dokumentów POD (F04 / UC12).</p>
+    </div>
+</div>
+
+<div class="kpi-grid">
+    <div class="kpi-card kpi-blue">
+        <div class="kpi-label">Wszystkie zlecenia w systemie</div>
+        <div class="kpi-value">{{ zlecenia|length }}</div>
+    </div>
+    <div class="kpi-card kpi-dark">
+        <div class="kpi-label">Do wyceny (Nowe)</div>
+        <div class="kpi-value">{{ zlecenia|selectattr('status', 'equalto', 'Nowe')|list|length }}</div>
+    </div>
+    <div class="kpi-card kpi-green">
+        <div class="kpi-label">Gotowe do planowania (Opłacone)</div>
+        <div class="kpi-value">{{ zlecenia|selectattr('status', 'equalto', 'Opłacone')|list|length }}</div>
+    </div>
+</div>
+
+<section class="card">
+    <div class="card-header">
+        Rejestr zleceń spedycyjnych – operacje F01, F02, F04
+    </div>
+    <div class="card-body" style="padding:0; overflow-x:auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Nr zlecenia / Klient</th>
+                    <th>Trasa i data załadunku</th>
+                    <th>Ładunek</th>
+                    <th>Status i stawka</th>
+                    <th>Akcja spedytora (Wycena / Przewoźnik / Rozliczenie POD)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for z in zlecenia %}
+                <tr>
+                    <td>
+                        <strong>{{ z['nr_zlecenia'] }}</strong><br>
+                        <span>{{ z['klient_nazwa'] }}</span><br>
+                        <small class="subtitle">{{ z['klient_typ'] }}</small>
+                    </td>
+                    <td>
+                        {{ z['miejsce_zaladunku'] }} &rarr; {{ z['miejsce_rozladunku'] }}<br>
+                        <small class="subtitle">Data: <strong>{{ z['data_zaladunku'] }}</strong></small>
+                    </td>
+                    <td>
+                        {{ z['rodzaj_towaru'] }}<br>
+                        <small class="subtitle">Waga: <strong>{{ "%.0f"|format(z['waga_kg']) }} kg</strong>{% if z['wymagana_chlodnia'] %} • Chłodnia{% endif %}</small>
+                    </td>
+                    <td>
+                        {% if z['status'] == 'Nowe' %}
+                            <span class="badge badge-nowe">Nowe</span>
+                        {% elif z['status'] == 'Wycenione' %}
+                            <span class="badge badge-wycenione">Wycenione</span>
+                        {% elif z['status'] == 'Opłacone' %}
+                            <span class="badge badge-oplacone">Opłacone</span>
+                        {% elif z['status'] == 'W transporcie' %}
+                            <span class="badge badge-transport">W transporcie</span>
+                        {% else %}
+                            <span class="badge badge-zrealizowane">{{ z['status'] }}</span>
+                        {% endif %}
+                        <br>
+                        {% if z['cena_netto'] %}
+                            <strong>{{ "%.2f"|format(z['cena_netto']) }} zł netto</strong>
+                        {% else %}
+                            <small class="subtitle">Brak wyceny</small>
+                        {% endif %}
+                        {% if z['przewoznik_nazwa'] %}
+                            <br><small class="subtitle">Przewoźnik: {{ z['przewoznik_nazwa'] }}</small>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if z['status'] in ('Nowe', 'Wycenione') %}
+                            <form method="post" action="{{ url_for('spedytor.wycen', id_zlecenia=z['id_zlecenia']) }}" class="inline-form">
+                                <input type="hidden" name="id_spedytora" value="{{ aktywny_spedytor['id_spedytora'] if aktywny_spedytor else 3 }}">
+                                <input type="number" name="cena_netto" step="0.01" min="0.01" placeholder="Stawka netto (zł)" value="{{ z['cena_netto'] or '' }}">
+                                <button type="submit" class="btn btn-primary btn-sm">Zapisz wycenę (F01)</button>
+                            </form>
+                            {% if z['status'] == 'Wycenione' %}
+                                <form method="post" action="{{ url_for('spedytor.potwierdz_platnosc', id_zlecenia=z['id_zlecenia']) }}" style="margin-top:0.35rem;">
+                                    <button type="submit" class="btn btn-outline btn-sm">Zaksięguj opłacenie zlecenia</button>
+                                </form>
+                            {% endif %}
+                        {% elif z['status'] == 'Opłacone' %}
+                            <form method="post" action="{{ url_for('spedytor.przydziel', id_zlecenia=z['id_zlecenia']) }}" class="inline-form">
+                                <select name="id_przewoznika">
+                                    <option value="">-- Wybierz przewoźnika --</option>
+                                    {% for p in przewoznicy %}
+                                        <option value="{{ p['id_przewoznika'] }}">
+                                            {{ p['nazwa_przewoznika'] }} (ład. {{ "%.0f"|format(p['ladownosc']) }} kg)
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                                <button type="submit" class="btn btn-green btn-sm">Zleć transport (F02)</button>
+                            </form>
+                        {% elif z['status'] == 'W transporcie' %}
+                            {% if z['pod_nazwa_pliku'] %}
+                                <div style="margin-bottom:0.35rem;">
+                                    Plik POD: <a href="{{ url_for('static', filename=z['pod_sciezka_pliku']) }}" target="_blank"><strong>{{ z['pod_nazwa_pliku'] }}</strong></a>
+                                </div>
+                                <form method="post" action="{{ url_for('spedytor.rozlicz', id_zlecenia=z['id_zlecenia']) }}">
+                                    <button type="submit" class="btn btn-green btn-sm">Zweryfikuj POD i rozlicz (F04)</button>
+                                </form>
+                            {% else %}
+                                <span class="subtitle">Oczekiwanie na dostawę i wgranie pliku POD przez przewoźnika.</span>
+                            {% endif %}
+                        {% else %}
+                            <span class="subtitle">Zlecenie rozliczone i zamknięte.</span>
+                            {% if z['pod_sciezka_pliku'] %}
+                                <br><a href="{{ url_for('static', filename=z['pod_sciezka_pliku']) }}" target="_blank" class="btn btn-outline btn-sm" style="margin-top:0.25rem;">Podgląd POD</a>
+                            {% endif %}
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
