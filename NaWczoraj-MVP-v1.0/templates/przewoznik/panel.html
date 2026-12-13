@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}W03: Panel Przewoźnika – NaWczoraj{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>W03: Panel Przewoźnika – Realizacja Tras i Dokumenty POD</h1>
+        <p class="subtitle">Podgląd przydzielonych tras, aktualizacja lokalizacji (F03) oraz wgrywanie potwierdzeń dostawy POD w formacie JPG, PNG lub PDF (F04 / UC9).</p>
+    </div>
+</div>
+
+<div class="demo-bar">
+    <div>
+        <strong>Zalogowany przewoźnik:</strong>
+        {% if aktywny_przewoznik %}
+            {{ aktywny_przewoznik['nazwa_przewoznika'] }} • Nr rej.: <strong>{{ aktywny_przewoznik['nr_rejestracyjny'] }}</strong> • Ładowność: {{ "%.0f"|format(aktywny_przewoznik['ladownosc']) }} kg
+        {% endif %}
+    </div>
+    <form method="get" action="{{ url_for('przewoznik.panel') }}" class="inline-form">
+        <label for="przewoznik_id" style="margin:0;">Zmień przewoźnika demo:</label>
+        <select name="przewoznik_id" id="przewoznik_id" onchange="this.form.submit()">
+            {% for p in przewoznicy %}
+                <option value="{{ p['id_przewoznika'] }}" {% if aktywny_przewoznik and p['id_przewoznika'] == aktywny_przewoznik['id_przewoznika'] %}selected{% endif %}>
+                    {{ p['nazwa_przewoznika'] }} ({{ p['nr_rejestracyjny'] }})
+                </option>
+            {% endfor %}
+        </select>
+    </form>
+</div>
+
+<section class="card">
+    <div class="card-header">
+        Przydzielone zlecenia transportowe
+    </div>
+    <div class="card-body" style="padding:0; overflow-x:auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Nr zlecenia</th>
+                    <th>Trasa i termin</th>
+                    <th>Ładunek</th>
+                    <th>Bieżąca pozycja (F03)</th>
+                    <th>Dokument przewozowy POD (F04)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for z in zlecenia %}
+                <tr>
+                    <td>
+                        <strong>{{ z['nr_zlecenia'] }}</strong><br>
+                        <span class="badge {% if z['status'] == 'Zrealizowane' %}badge-zrealizowane{% else %}badge-transport{% endif %}">{{ z['status'] }}</span>
+                    </td>
+                    <td>
+                        {{ z['miejsce_zaladunku'] }} &rarr; {{ z['miejsce_rozladunku'] }}<br>
+                        <small class="subtitle">Data załadunku: {{ z['data_zaladunku'] }}</small>
+                    </td>
+                    <td>
+                        {{ z['rodzaj_towaru'] }}<br>
+                        <small class="subtitle">{{ "%.0f"|format(z['waga_kg']) }} kg</small>
+                    </td>
+                    <td>
+                        <div style="margin-bottom:0.35rem;"><small>{{ z['aktualna_lokalizacja'] }}</small></div>
+                        {% if z['status'] == 'W transporcie' %}
+                        <form method="post" action="{{ url_for('przewoznik.lokalizacja', id_zlecenia=z['id_zlecenia']) }}" class="inline-form">
+                            <input type="hidden" name="przewoznik_id" value="{{ aktywny_przewoznik['id_przewoznika'] }}">
+                            <input type="text" name="aktualna_lokalizacja" placeholder="np. MOP Stryków A2 – w trasie">
+                            <button type="submit" class="btn btn-outline btn-sm">Aktualizuj</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if z['pod_nazwa_pliku'] %}
+                            <div style="margin-bottom:0.35rem;">
+                                Wgrano: <a href="{{ url_for('static', filename=z['pod_sciezka_pliku']) }}" target="_blank"><strong>{{ z['pod_nazwa_pliku'] }}</strong></a>
+                                {% if z['pod_zweryfikowany'] %}
+                                    <span class="badge badge-zrealizowane">Zweryfikowany</span>
+                                {% else %}
+                                    <span class="badge badge-wycenione">Oczekuje na weryfikację</span>
+                                {% endif %}
+                            </div>
+                        {% endif %}
+                        {% if z['status'] == 'W transporcie' %}
+                        <form method="post" action="{{ url_for('przewoznik.wgraj_pod', id_zlecenia=z['id_zlecenia']) }}" enctype="multipart/form-data" class="inline-form">
+                            <input type="hidden" name="przewoznik_id" value="{{ aktywny_przewoznik['id_przewoznika'] }}">
+                            <input type="file" name="plik_pod" accept=".jpg,.png,.pdf">
+                            <button type="submit" class="btn btn-primary btn-sm">Wgraj POD</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5" class="subtitle" style="text-align:center; padding:1.5rem;">Brak przydzielonych tras dla wybranego przewoźnika.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
