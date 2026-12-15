@@ -1,119 +1,99 @@
-# System Spedycyjny „NaWczoraj” – MVP v1.0.0
+# NaWczoraj – System Zarządzania Przesyłkami Ekspresowymi (MVP v1.0 → v1.1)
 
-Aplikacja webowa wspierająca obsługę zleceń spedycyjnych i transportowych w polskiej firmie spedycyjnej **„NaWczoraj”**, zrealizowana w architekturze **MVC (Model–Widok–Kontroler)** w ramach przedmiotu *Inżynieria Oprogramowania / Projektowanie Systemów Informatycznych* (UWM Olsztyn).
+**Zespół:** Jakub Pryzmont, Szymon Trzpil\
+**Przedmiot:** Inżynieria Oprogramowania (prowadzący: Artur Samojluk)
 
-Zespół projektowy: **Jakub Pryzmont, Szymon Trzpil**  
-Prowadzący: **mgr inż. Artur Samojluk**
-
----
-
-## 1. Zakres funkcjonalny MVP (v1.0)
-
-| ID | Przypadki użycia | Opis funkcjonalności | Widok |
-| :--- | :--- | :--- | :--- |
-| **F01** | UC4 / UC10 / UC5 / UC7 | Złożenie zapytania o zlecenie przez Klienta, wycena netto przez Spedytora oraz akceptacja i opłacenie wyceny (`Nowe` → `Wycenione` → `Opłacone`). | **W01**, **W02** |
-| **F02** | UC3 / UC13 | Planowanie i zlecanie transportu: przypisanie Przewoźnika do opłaconego zlecenia z walidacją dostępności pojazdu w terminie oraz ładowności (`Opłacone` → `W transporcie`). | **W02** |
-| **F03** | UC2 | Śledzenie statusu i bieżącej lokalizacji przesyłki po unikalnym numerze zlecenia (`nr_zlecenia`, np. `ZL/2026/0003`). | **W01**, **W03**, `/sledzenie` |
-| **F04** | UC9 / UC12 | Wgrywanie dokumentu przewozowego POD (`JPG`, `PNG`, `PDF`) przez Przewoźnika oraz weryfikacja dokumentu i zamknięcie/rozliczenie zlecenia przez Spedytora (`W transporcie` → `Zrealizowane`). | **W03**, **W02** |
-| **W04** | UC8 | Obsługa przyjmowania i wydawania towaru na rampie magazynowej (Łódź, Warszawa, Poznań, Katowice). | **W04** |
+**NaWczoraj** to lekka aplikacja webowa wspierająca obsługę pilnych przesyłek kurierskich i drobnicowych w modelu B2B/B2C. System łączy cztery role operacyjne (**Klient**, **Spedytor**, **Magazynier**, **Przewoźnik**) oraz udostępnia publiczne śledzenie przesyłek po numerze trackingowym bez konieczności logowania.
 
 ---
 
-## 2. Architektura projektu (MVC)
+## Zakres funkcjonalny
 
-```text
-NaWczoraj-MVP-v1.0/
-├── app.py                  # Inicjalizacja aplikacji Flask, rejestracja Blueprintów i komenda CLI init-db
-├── db.py                   # Połączenie SQLite (PRAGMA foreign_keys = ON), inicjalizacja bazy
-├── schema.sql              # Schemat relacyjnej bazy danych (PK, FK, więzy spójności)
-├── seed.sql                # Konta demonstracyjne oraz zlecenia startowe
-├── requirements.txt        # Zależności Python (Flask)
-├── models/                 # MODEL (M) – reguły biznesowe, walidacje i zapytania SQL
-│   ├── uzytkownik.py
-│   ├── zlecenie.py
-│   └── dokument_pod.py
-├── controllers/            # KONTROLER (C) – Blueprinty Flask obsługujące żądania HTTP GET/POST
-│   ├── klient.py           # /klient (W01)
-│   ├── spedytor.py         # /spedytor (W02)
-│   ├── przewoznik.py       # /przewoznik (W03)
-│   ├── magazynier.py       # /magazynier (W04)
-│   └── sledzenie.py        # /sledzenie (F03)
-├── templates/              # WIDOK (V) – szablony HTML Jinja2
-├── static/                 # Style CSS oraz katalog uploads/pod/ na pliki POD
-├── tests/                  # Testy jednostkowe i integracyjne (test_mvp.py)
-├── AGENTS.md               # Stałe zasady pracy z agentem kodowania (Lab 05)
-└── docs/                   # Dokumentacja (Lab 03, 04, 05)
-    ├── technologie.md
-    ├── architektura-mvc.md
-    ├── przeplywy.md
-    ├── decyzje/001-regula-dostepnosci-przewoznika.md
-    ├── prompty-mvc-v1.0.md
-    └── testy-v1.0.md
-```
+### Wersja MVP v1.0 (zaimplementowana)
 
-### Dokumentacja
+* **F01 – Składanie zlecenia transportowego** (Klient): utworzenie nowego zlecenia z nadaniem unikalnego numeru śledzenia (`NW-RRRR-NNN`) i statusem `NOWE`.
+* **F02 – Przydzielanie przewoźnika z kontrolą dostępności** (Spedytor): przypisanie przewoźnika do zlecenia `NOWE` po weryfikacji reguły braku kolizji okien czasowych (decyzja architektoniczna ADR-001).
+* **F03 – Potwierdzenie załadunku na rampie** (Magazynier): zmiana statusu zlecenia z `PRZYPISANE` na `WYDANE`.
+* **F04 – Realizacja dostawy i rejestracja POD** (Przewoźnik): odbiór ładunku (`W_DRODZE`) oraz zamknięcie dostawy (`DOSTARCZONE`) z zapisem potwierdzenia odbioru (POD).
+* **F05 – Publiczne śledzenie przesyłki** (Odbiorca / bez logowania): podgląd aktualnego statusu i historii zdarzeń przesyłki na podstawie numeru trackingowego.
+* **F06 – Trwały zapis stanu w lokalnej bazie SQLite**: pełna persystencja zleceń, użytkowników, pojazdów i dokumentów POD po restarcie serwera.
 
-- [Architektura MVC](docs/architektura-mvc.md) – moduły, odpowiedzialności i zależności
-- [Przepływy funkcji](docs/przeplywy.md) – F02 krok po kroku, próby i wyniki
-- [Decyzja 001 – reguła dostępności przewoźnika](docs/decyzje/001-regula-dostepnosci-przewoznika.md)
-- [Instrukcje dla agentów (AGENTS.md)](AGENTS.md)
-- [Dobór technologii](docs/technologie.md) · [Testy v1.0](docs/testy-v1.0.md) · [Dziennik promptów](docs/prompty-mvc-v1.0.md)
+### Plan iteracji v1.1 (specyfikacja wymagań – Lab 06)
+
+* **F07 – Filtrowanie zleceń po statusie na pulpicie spedytora**: szybkie zawężanie listy zleceń na `/spedytor` do wybranego etapu realizacji (`NOWE`, `PRZYPISANE`, `WYDANE`, `W_DRODZE`, `DOSTARCZONE`).
+* **F08 – Uwagi operacyjne do zlecenia**: opcjonalne wytyczne logistyczne (0–160 znaków) dodawane przez Klienta i widoczne dla ról operacyjnych.
 
 ---
 
-## 3. Instrukcja instalacji i uruchomienia
+## Dokumentacja projektu (Markdown)
 
-Wymagany **Python 3.10+**.
+* [Architektura MVC i mapa plików](docs/architektura-mvc.md)
+* [Przepływy funkcji i wyniki weryfikacji](docs/przeplywy.md)
+* [Decyzja architektoniczna 001 – Reguła dostępności przewoźnika](docs/decyzje/001-regula-dostepnosci-przewoznika.md)
+* [Wymagania wersji 1.1 – Karty funkcji F07 i F08 (Lab 06)](docs/wymagania-v1.1.md)
+* [Dobór technologii i narzędzi](docs/technologie.md)
+* [Prompty MVC i historia iteracji v1.0](docs/prompty-mvc-v1.0.md)
+* [Plan i wyniki testów MVP v1.0](docs/testy-v1.0.md)
+* [Instrukcje dla agenta kodowania](AGENTS.md)
 
-### Windows (PowerShell)
+---
+
+## Uruchomienie aplikacji lokalnie
+
+Wymagany **Python 3.10+** oraz standardowy menedżer pakietów `pip`.
+
+### 1. Utworzenie środowiska wirtualnego i instalacja zależności
+
+**Windows (PowerShell):**
+
 ```powershell
+cd NaWczoraj-MVP-v1.0
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+**macOS / Linux:**
+
+```bash
+cd NaWczoraj-MVP-v1.0
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+### 2. Inicjalizacja bazy danych SQLite (`nawczoraj.db`)
+
+**Windows (PowerShell):**
+
+```powershell
 .\.venv\Scripts\python.exe -m flask --app app init-db
+```
+
+**macOS / Linux:**
+
+```bash
+.venv/bin/python -m flask --app app init-db
+```
+
+*(Polecenie tworzy schemat z `schema.sql` i ładuje dane demonstracyjne z `seed.sql`.)*
+
+### 3. Uruchomienie serwera deweloperskiego
+
+**Windows (PowerShell):**
+
+```powershell
 .\.venv\Scripts\python.exe -m flask --app app run
 ```
 
-### Linux / macOS
+**macOS / Linux:**
+
 ```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m flask --app app init-db
 .venv/bin/python -m flask --app app run
 ```
 
-Po uruchomieniu otwórz w przeglądarce adres: **`http://127.0.0.1:5000`**  
-Zatrzymanie serwera: **`Ctrl + C`**. Dane zapisywane są trwale w lokalnym pliku **`nawczoraj.db`** (zachowują się po restarcie serwera).
+Aplikacja będzie dostępna pod adresem: `http://127.0.0.1:5000`.
 
----
-
-## 4. Konta demonstracyjne i dane startowe
-
-Aplikacja posiada przełącznik ról w górnym pasku nawigacji (`W01`–`W04` oraz `F03`) oraz wybór użytkowników demonstracyjnych w panelach:
-
-* **Klient #1 (Kontraktowy):** *Firma Transportowo-Handlowa XYZ* (`kontakt@xyz-transport.pl`)
-* **Klient #2 (Jednorazowy):** *Januszex sp.j.* (`biuro@januszex.pl`)
-* **Spedytor #3:** *Jan Kowalski* (`j.kowalski@nawczoraj.pl`)
-* **Przewoźnik #4 (Zestaw 24t):** *Trans-Pol Sp. z o.o.* (`EL 4829K`, ładowność `24 000 kg`)
-* **Przewoźnik #5 (Solówka 3.5t):** *Szybki-Trans Bus* (`WZ 9102M`, ładowność `3 500 kg`)
-* **Magazynier #6:** *Marek Nowak* (Magazyn Centralny Łódź)
-
-Przykładowe zlecenia w bazie startowej:
-* **`ZL/2026/0001`** – status `Nowe` (gotowe do przetestowania wyceny przez spedytora w W02).
-* **`ZL/2026/0002`** – status `Opłacone`, waga `11 500 kg` (gotowe do przetestowania przydziału przewoźnika w W02; wybranie przewoźnika #5 o ładowności 3 500 kg wywoła komunikat walidacji).
-* **`ZL/2026/0003`** – status `W transporcie` (gotowe do przetestowania śledzenia F03, obsługi rampy W04 oraz wgrania pliku POD i rozliczenia w F04).
-
----
-
-## 5. Uruchomienie testów automatycznych
+### 4. Uruchomienie testów automatycznych
 
 ```bash
-python -m unittest discover -s tests -v
+python -m pytest -q
 ```
-
-Testy reguły F02 (dostępność przewoźnika) bez uruchamiania widoku:
-
-```bash
-python -m unittest tests.test_f02_regula -v
-```
-
-Aby wrócić do danych startowych przed ręcznymi próbami, zatrzymaj serwer, usuń plik `nawczoraj.db` i uruchom `python -m flask --app app init-db` (samo `init-db` na istniejącej bazie nie cofa wcześniejszych zmian).
